@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Food Delivery Dashboard</title>
+  <!-- CDN: Chart.js for charts, Font Awesome for icons -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" integrity="" crossorigin="anonymous" />
+  <style>
+    :root{
+      --bg:#0f1724; /* dark navy */
+      --card:#0b1220;
+      --muted:#9aa4b2;
+      --accent:#ff6b35; /* orange */
+      --accent-2:#1fb6ff; /* cyan */
+      --glass: rgba(255,255,255,0.03);
+      --radius:12px;
+      color-scheme: dark;
+      font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      background:linear-gradient(180deg,#071024 0%, #071322 60%);
+      color:#e6eef8;
+      min-height:100vh;
+      display:flex;
+      gap:1.25rem;
+      padding:1.25rem;
+      font-size:14px;
+    }
+
+    /* Sidebar */
+    .sidebar{
+      width:260px;
+      background:var(--card);
+      border-radius:var(--radius);
+      padding:1rem;
+      display:flex;
+      flex-direction:column;
+      gap:1rem;
+      box-shadow: 0 6px 18px rgba(3,6,13,0.6);
+      flex-shrink:0;
+    }
+    .brand{display:flex;align-items:center;gap:.6rem}
+    .logo{width:44px;height:44px;border-radius:10px;background:linear-gradient(135deg,var(--accent),#ff9d6b);display:flex;align-items:center;justify-content:center;font-weight:700}
+    .nav{display:flex;flex-direction:column;gap:.25rem}
+    .nav a{display:flex;gap:.8rem;align-items:center;padding:.6rem;border-radius:8px;color:var(--muted);text-decoration:none}
+    .nav a.active, .nav a:hover{background:var(--glass);color:var(--accent)}
+
+    /* Main */
+    .main{
+      flex:1;display:flex;flex-direction:column;gap:1rem;
+    }
+    .topbar{display:flex;align-items:center;justify-content:space-between;gap:1rem}
+    .search{flex:1;display:flex;align-items:center;gap:.5rem;background:var(--card);padding:.5rem;border-radius:10px}
+    .search input{background:transparent;border:0;outline:0;color:inherit;width:100%}
+
+    .stats{display:flex;gap:1rem}
+    .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));padding:1rem;border-radius:12px;flex:1;min-width:0}
+    .card h3{margin:0;font-size:13px;color:var(--muted)}
+    .card .value{font-size:22px;font-weight:700;margin-top:.5rem}
+
+    .layout{display:grid;grid-template-columns:1fr 420px;gap:1rem}
+
+    /* Orders table */
+    .orders-list{display:flex;flex-direction:column;gap:.6rem;max-height:420px;overflow:auto;padding-top:.4rem}
+    .order{display:flex;align-items:center;justify-content:space-between;padding:.6rem;border-radius:10px;background:rgba(255,255,255,0.01)}
+    .order-info{display:flex;gap:.8rem;align-items:center;min-width:0}
+    .avatar{width:44px;height:44px;border-radius:10px;background:linear-gradient(135deg,var(--accent-2),#6bafff);display:flex;align-items:center;justify-content:center;font-weight:700}
+    .order-meta{min-width:0}
+    .order-meta p{margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .badge{padding:.25rem .5rem;border-radius:8px;font-weight:600}
+    .badge.pending{background:rgba(255,107,53,0.12);color:var(--accent)}
+    .badge.delivered{background:rgba(29,201,101,0.08);color:#1dd965}
+    .badge.picked{background:rgba(27,175,255,0.08);color:var(--accent-2)}
+
+    /* small utility */
+    .muted{color:var(--muted)}
+    .controls{display:flex;gap:.6rem;align-items:center}
+    button.btn{background:transparent;border:1px solid rgba(255,255,255,0.04);padding:.5rem .6rem;border-radius:8px;color:inherit;cursor:pointer}
+    .btn.primary{background:linear-gradient(90deg,var(--accent),#ff9d6b);border:0}
+
+    footer{opacity:.6;font-size:12px;margin-top:.6rem}
+
+    /* responsive */
+    @media (max-width:1000px){
+      .layout{grid-template-columns:1fr}
+      .sidebar{display:none}
+      body{padding:1rem}
+    }
+  </style>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo">FD</div>
+      <div>
+        <div style="font-weight:700">FoodDash</div>
+        <div class="muted" style="font-size:12px">Delivery dashboard</div>
+      </div>
+    </div>
+
+    <nav class="nav">
+      <a class="active"><i class="fa-solid fa-house"></i> Overview</a>
+      <a><i class="fa-solid fa-truck-fast"></i> Orders</a>
+      <a><i class="fa-solid fa-chart-line"></i> Analytics</a>
+      <a><i class="fa-solid fa-users"></i> Customers</a>
+      <a><i class="fa-solid fa-gear"></i> Settings</a>
+    </nav>
+
+    <div style="margin-top:auto">
+      <div class="muted" style="font-size:12px">Version 1.0 — live demo</div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div class="search">
+        <i class="fa-solid fa-magnifying-glass muted"></i>
+        <input id="searchBox" placeholder="Search orders, customer or item..." />
+      </div>
+      <div class="controls">
+        <div class="muted">Welcome, Admin</div>
+        <button class="btn" id="refreshBtn" title="Refresh data"><i class="fa-solid fa-rotate"></i></button>
+        <button class="btn primary" id="newOrderBtn"><i class="fa-solid fa-plus"></i> New Order</button>
+      </div>
+    </div>
+
+    <section class="stats">
+      <div class="card">
+        <h3>Today's Orders</h3>
+        <div class="value" id="ordersCount">--</div>
+        <div class="muted" id="ordersChange">since yesterday: --</div>
+      </div>
+      <div class="card">
+        <h3>Revenue</h3>
+        <div class="value" id="revenueTotal">--</div>
+        <div class="muted" id="revenueChange">weekly: --</div>
+      </div>
+      <div class="card">
+        <h3>Avg Delivery Time</h3>
+        <div class="value" id="avgTime">--</div>
+        <div class="muted">minutes</div>
+      </div>
+    </section>
+
+    <div class="layout">
+      <div>
+        <div class="card" style="margin-bottom:1rem">
+          <h3>Live Orders</h3>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-top:.6rem">
+            <div class="muted">Filter:</div>
+            <div style="display:flex;gap:.5rem">
+              <select id="statusFilter" class="btn">
+                <option value="all">All</option>
+                <option value="pending">Pending</option>
+                <option value="picked">Picked</option>
+                <option value="delivered">Delivered</option>
+              </select>
+              <button id="exportBtn" class="btn"><i class="fa-solid fa-file-export"></i> Export JSON</button>
+            </div>
+          </div>
+
+          <div class="orders-list" id="ordersList"></div>
+        </div>
+
+        <div class="card">
+          <h3>Recent Activity</h3>
+          <div style="display:flex;flex-direction:column;gap:.6rem;margin-top:.6rem">
+            <div class="muted">• Order #1023 marked as delivered</div>
+            <div class="muted">• New customer: Priya R.</div>
+            <div class="muted">• Peak hour: 12:00 - 13:00</div>
+          </div>
+        </div>
+      </div>
+
+      <aside class="card">
+        <h3>Orders by hour</h3>
+        <canvas id="ordersChart" style="width:100%;height:240px;margin-top:.6rem"></canvas>
+
+        <h3 style="margin-top:1rem">Top Items</h3>
+        <ul id="topItems" style="list-style:none;padding:0;margin-top:.6rem">
+        </ul>
+
+        <footer>Made with ❤️ — FoodDash UI</footer>
+      </aside>
+    </div>
+  </main>
+
+  <script>
+    // --- Sample data (replace with real API calls in production) ---
+    const sampleOrders = [
+      {id:1026,customer:'Rahul K',item:'Paneer Butter Masala',price:8.99,time:'12:07',status:'pending',eta:28},
+      {id:1025,customer:'Anaya S',item:'Veg Biryani',price:6.50,time:'11:50',status:'picked',eta:18},
+      {id:1024,customer:'Vikram P',item:'Pepperoni Pizza',price:12.30,time:'11:25',status:'delivered',eta:36},
+      {id:1023,customer:'Priya R',item:'Momos (8 pcs)',price:4.0,time:'12:02',status:'delivered',eta:24},
+      {id:1022,customer:'Amit M',item:'Schezwan Noodles',price:5.5,time:'12:15',status:'pending',eta:30},
+      {id:1021,customer:'Sneha L',item:'Masala Dosa',price:3.75,time:'12:35',status:'picked',eta:15}
+    ];
+
+    // app state
+    let orders = [...sampleOrders];
+
+    // DOM refs
+    const ordersList = document.getElementById('ordersList');
+    const ordersCount = document.getElementById('ordersCount');
+    const revenueTotal = document.getElementById('revenueTotal');
+    const avgTime = document.getElementById('avgTime');
+    const statusFilter = document.getElementById('statusFilter');
+    const searchBox = document.getElementById('searchBox');
+    const refreshBtn = document.getElementById('refreshBtn');
+    const exportBtn = document.getElementById('exportBtn');
+    const topItems = document.getElementById('topItems');
+
+    // Chart
+    const ctx = document.getElementById('ordersChart').getContext('2d');
+    const ordersChart = new Chart(ctx, {
+      type:'bar',
+      data:{labels:[],datasets:[{label:'Orders',data:[],backgroundColor:[]}]},
+      options:{responsive:true,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true}}}
+    });
+
+    // helpers
+    function formatCurrency(v){
+      return '₹' + v.toFixed(2);
+    }
+
+    function renderOrders(filter='all', query=''){
+      const q = query.trim().toLowerCase();
+      const filtered = orders.filter(o=> (filter==='all' || o.status===filter) && (q==='' || (''+o.id).includes(q) || o.customer.toLowerCase().includes(q) || o.item.toLowerCase().includes(q)) );
+      ordersList.innerHTML = '';
+      if(filtered.length===0){ ordersList.innerHTML = '<div class="muted">No orders found</div>'; return; }
+      filtered.forEach(o=>{
+        const el = document.createElement('div'); el.className='order';
+        el.innerHTML = `
+          <div class="order-info">
+            <div class="avatar">${o.customer.split(' ').map(s=>s[0]).slice(0,2).join('')}</div>
+            <div class="order-meta">
+              <p style="font-weight:700">${o.customer} <span class="muted">· #${o.id}</span></p>
+              <p class="muted">${o.item} · ${formatCurrency(o.price)} · ${o.time}</p>
+            </div>
+          </div>
+          <div style="display:flex;gap:.6rem;align-items:center">
+            <div class="badge ${o.status}">${o.status}</div>
+            <button class="btn" onclick="toggleStatus(${o.id})">Toggle</button>
+            <button class="btn" onclick="markDelivered(${o.id})">Deliver</button>
+          </div>
+        `;
+        ordersList.appendChild(el);
+      });
+    }
+
+    function computeStats(){
+      ordersCount.textContent = orders.length;
+      const revenue = orders.reduce((s,o)=>s+o.price,0);
+      revenueTotal.textContent = formatCurrency(revenue);
+      const avg = (orders.reduce((s,o)=>s+o.eta,0)/orders.length)||0;
+      avgTime.textContent = Math.round(avg);
+      document.getElementById('ordersChange').textContent = 'since yesterday: +12%';
+      document.getElementById('revenueChange').textContent = 'weekly: +8%';
+    }
+
+    function updateTopItems(){
+      const counts = {};
+      orders.forEach(o=> counts[o.item] = (counts[o.item]||0)+1);
+      const items = Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,5);
+      topItems.innerHTML = '';
+      items.forEach(([name,c])=>{
+        const li = document.createElement('li'); li.className='muted'; li.textContent = `• ${name} — ${c} order(s)`; topItems.appendChild(li);
+      });
+    }
+
+    function updateChart(){
+      // sample aggregation by hour (simple)
+      const hours = {};
+      orders.forEach(o=>{
+        const h = o.time.split(':')[0]+':00';
+        hours[h] = (hours[h]||0)+1;
+      });
+      const labels = Object.keys(hours).sort();
+      const data = labels.map(l=>hours[l]);
+      ordersChart.data.labels = labels;
+      ordersChart.data.datasets[0].data = data;
+      ordersChart.update();
+    }
+
+    // actions
+    function toggleStatus(id){
+      orders = orders.map(o=> o.id===id ? {...o, status: o.status==='pending'? 'picked' : (o.status==='picked'? 'delivered':'pending')} : o);
+      refreshUI();
+    }
+    function markDelivered(id){
+      orders = orders.map(o=> o.id===id ? {...o, status:'delivered'} : o);
+      refreshUI();
+    }
+
+    function refreshUI(){
+      const f = statusFilter.value;
+      renderOrders(f, searchBox.value);
+      computeStats();
+      updateTopItems();
+      updateChart();
+    }
+
+    // export
+    exportBtn.addEventListener('click', ()=>{
+      const blob = new Blob([JSON.stringify(orders, null, 2)], {type:'application/json'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = 'orders.json'; a.click(); URL.revokeObjectURL(url);
+    });
+
+    // interactions
+    statusFilter.addEventListener('change', ()=>refreshUI());
+    searchBox.addEventListener('input', ()=>renderOrders(statusFilter.value, searchBox.value));
+    refreshBtn.addEventListener('click', ()=>{ /* in prod, re-fetch from API */ refreshUI(); });
+
+    // new order demo
+    document.getElementById('newOrderBtn').addEventListener('click', ()=>{
+      const id = Math.max(...orders.map(o=>o.id))+1;
+      orders.unshift({id, customer:'New Customer', item:'Chicken Wrap', price:5.25, time:new Date().toTimeString().slice(0,5), status:'pending', eta:32});
+      refreshUI();
+    });
+
+    // initial render
+    refreshUI();
+
+    // expose for buttons created dynamically (safe for demo scope)
+    window.toggleStatus = toggleStatus;
+    window.markDelivered = markDelivered;
+  </script>
+</body>
+</html>
